@@ -5,7 +5,7 @@ api-version: '26.4.1'
 softdepend: [Vault]
 description: SQLite destekli oyuncu alım siparişi pazarı (/order, /siparis).
 authors:
-  - TudySMP
+  - tudy314
 commands:
   order:
     description: Sipariş pazarını açar veya eşya arar.

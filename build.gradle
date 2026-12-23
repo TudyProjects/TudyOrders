@@ -8,7 +8,7 @@ plugins {
 }
 
 group = 'com.tudysmp'
-version = findProperty('pluginVersion') ?: '1.0.0'
+version = findProperty('pluginVersion') ?: '1.0'
 
 java {
     toolchain {
@@ -42,6 +42,11 @@ processResources {
     }
 }
 
+
+tasks.named('jar') {
+    archiveBaseName.set('TudyOrders')
+}
+
 tasks.register('deployToPlugins') {
     onlyIf { !System.getenv('CI') }
     group = 'deployment'
@@ -52,7 +57,7 @@ tasks.register('deployToPlugins') {
     def targetPluginsDir = project.hasProperty('pluginsDir')
             ? Path.of(project.property('pluginsDir').toString())
             : layout.projectDirectory.dir('../plugins').asFile.toPath().normalize()
-    def archivePrefix = rootProject.name.toLowerCase(Locale.ROOT)
+    def archivePrefixes = [rootProject.name.toLowerCase(Locale.ROOT), 'tudyorders']
 
     doLast {
         Files.createDirectories(targetPluginsDir)
@@ -60,7 +65,7 @@ tasks.register('deployToPlugins') {
             stream.filter { Files.isRegularFile(it) }
                     .filter { path ->
                         def name = path.fileName.toString().toLowerCase(Locale.ROOT)
-                        name.startsWith(archivePrefix) && name.endsWith('.jar')
+                        archivePrefixes.any { p -> name.startsWith(p + '-') } && name.endsWith('.jar')
                     }
                     .forEach { oldJar -> Files.deleteIfExists(oldJar) }
         }
@@ -81,4 +86,5 @@ modrinth {
     uploadFile = tasks.jar
     gameVersions = [(findProperty("minecraftVersion") ?: "26.4").toString()]
     loaders = ["paper"]
+    syncBodyFrom = rootProject.file("README.md").text
 }
