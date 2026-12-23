@@ -1,0 +1,20 @@
+name: TudyOrder
+version: '${version}'
+main: com.tudysmp.tudyorder.TudyOrderPlugin
+api-version: '26.4.1'
+softdepend: [Vault]
+description: SQLite destekli oyuncu alım siparişi pazarı (/order, /siparis).
+authors:
+  - TudySMP
+commands:
+  order:
+    description: Sipariş pazarını açar veya eşya arar.
+    aliases: [siparis, orders]
+    usage: /order [<arama>]
+  tudyorder:
+    description: TudyOrder yönetim komutu.
+    usage: /tudyorder reload
+permissions:
+  tudyorder.admin:
+    description: TudyOrder reload yetkisi.
+    default: op

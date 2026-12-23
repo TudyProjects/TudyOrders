@@ -1,0 +1,84 @@
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+
+plugins {
+    id 'java'
+    id 'com.modrinth.minotaur' version '2.+'
+}
+
+group = 'com.tudysmp'
+version = findProperty('pluginVersion') ?: '1.0.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven {
+        name = 'papermc'
+        url = 'https://repo.papermc.io/repository/maven-public/'
+    }
+}
+
+dependencies {
+    compileOnly 'io.papermc.paper:paper-api:26.4.1.build.+'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release.set(25)
+}
+
+processResources {
+    def props = [version: version]
+    inputs.properties props
+    filteringCharset 'UTF-8'
+    filesMatching('plugin.yml') {
+        expand props
+    }
+}
+
+tasks.register('deployToPlugins') {
+    onlyIf { !System.getenv('CI') }
+    group = 'deployment'
+    description = 'Deletes the old TudyOrder jar in the plugins folder and copies the newly built jar.'
+    dependsOn tasks.named('jar')
+
+    def jarFileProvider = tasks.named('jar').flatMap { it.archiveFile }
+    def targetPluginsDir = project.hasProperty('pluginsDir')
+            ? Path.of(project.property('pluginsDir').toString())
+            : layout.projectDirectory.dir('../plugins').asFile.toPath().normalize()
+    def archivePrefix = rootProject.name.toLowerCase(Locale.ROOT)
+
+    doLast {
+        Files.createDirectories(targetPluginsDir)
+        Files.list(targetPluginsDir).withCloseable { stream ->
+            stream.filter { Files.isRegularFile(it) }
+                    .filter { path ->
+                        def name = path.fileName.toString().toLowerCase(Locale.ROOT)
+                        name.startsWith(archivePrefix) && name.endsWith('.jar')
+                    }
+                    .forEach { oldJar -> Files.deleteIfExists(oldJar) }
+        }
+        Path sourceJar = jarFileProvider.get().asFile.toPath()
+        Files.copy(sourceJar, targetPluginsDir.resolve(sourceJar.fileName), StandardCopyOption.REPLACE_EXISTING)
+    }
+}
+
+tasks.named('build') {
+    finalizedBy tasks.named('deployToPlugins')
+}
+
+modrinth {
+    token = System.getenv("MODRINTH_TOKEN")
+    projectId = findProperty("modrinthProjectId") ?: "tudyorder"
+    versionNumber = project.version.toString()
+    versionType = "release"
+    uploadFile = tasks.jar
+    gameVersions = [(findProperty("minecraftVersion") ?: "26.4").toString()]
+    loaders = ["paper"]
+}

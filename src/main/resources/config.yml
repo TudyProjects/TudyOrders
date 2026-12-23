@@ -1,0 +1,16 @@
+# TudyOrder Yapılandırması
+
+storage:
+  type: sqlite
+  file: "data/tudyorder.db"
+
+order:
+  max-orders-per-player: 10
+  min-unit-price: 1.0
+  max-amount: 10000
+
+# Otomatik Güncelleme (GitHub Releases)
+auto-update: false
+update-checker:
+  enabled: true
+  github-repo: "TudyProjects/TudyOrders"

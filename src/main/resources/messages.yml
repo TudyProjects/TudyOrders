@@ -1,0 +1,59 @@
+# TudyOrder Mesaj Yapılandırması
+# type: CHAT | ACTIONBAR | TITLE
+
+messages:
+  only-players:
+    type: CHAT
+    text: "<gray>Bu komut sadece oyuncular tarafından kullanılabilir.</gray>"
+
+  no-permission:
+    type: CHAT
+    text: "<gray>Bu komutu kullanmak için yetkin yok.</gray>"
+
+  invalid-number:
+    type: ACTIONBAR
+    text: "<gray>Geçerli bir pozitif sayı gir.</gray>"
+
+  limit-reached:
+    type: ACTIONBAR
+    text: "<gray>Maksimum sipariş limitine ulaştın (<white><max></white>).</gray>"
+
+  insufficient-funds:
+    type: ACTIONBAR
+    text: "<gray>Yetersiz bakiye. Gerekli: <aqua>$<total></aqua></gray>"
+
+  order-created:
+    type: CHAT
+    text: "<white><amount>x <item></white> <gray>için adet başına <aqua>$<price></aqua> sipariş oluşturuldu. (Toplam: <aqua>$<total></aqua>)</gray>"
+
+  order-cancelled:
+    type: ACTIONBAR
+    text: "<gray>Sipariş iptal edildi, kalan <aqua>$<refund></aqua> iade edildi.</gray>"
+
+  cannot-deliver-own:
+    type: ACTIONBAR
+    text: "<gray>Kendi siparişine eşya teslim edemezsin.</gray>"
+
+  order-unavailable:
+    type: ACTIONBAR
+    text: "<gray>Bu sipariş artık mevcut değil.</gray>"
+
+  delivered-seller:
+    type: ACTIONBAR
+    text: "<white><amount>x <item></white> <gray>teslim edildi, <aqua>$<earned></aqua> kazandın.</gray>"
+
+  delivered-buyer:
+    type: CHAT
+    text: "<white><deliverer></white> <gray>siparişine <white><amount>x <item></white> teslim etti. (<white>/siparis</white> -> Teslim Al)</gray>"
+
+  nothing-delivered:
+    type: ACTIONBAR
+    text: "<gray>Siparişle eşleşen eşya bırakılmadı.</gray>"
+
+  claimed-delivery:
+    type: ACTIONBAR
+    text: "<white><amount>x <item></white> <gray>envanterine alındı.</gray>"
+
+  reloaded:
+    type: CHAT
+    text: "<gray>TudyOrder yapılandırması ve mesajları yenilendi.</gray>"
