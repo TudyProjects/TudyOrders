@@ -1,0 +1,82 @@
+# TudyOrders Messages (English)
+# type: CHAT | ACTIONBAR | TITLE
+
+messages:
+  only-players:
+    type: CHAT
+    text: "<gray>This command can only be used by players.</gray>"
+
+  no-permission:
+    type: CHAT
+    text: "<gray>You do not have permission to use this command.</gray>"
+
+  invalid-number:
+    type: ACTIONBAR
+    text: "<gray>Enter a valid positive number.</gray>"
+
+  limit-reached:
+    type: ACTIONBAR
+    text: "<gray>You reached the maximum orders limit (<white><max></white>).</gray>"
+
+  insufficient-funds:
+    type: ACTIONBAR
+    text: "<gray>Insufficient funds. Required: <aqua>$<total></aqua></gray>"
+
+  order-created:
+    type: CHAT
+    text: "<gray>Created order for <white><amount>x <item></white> at <aqua>$<price></aqua> each (Total: <aqua>$<total></aqua>).</gray>"
+
+  order-cancelled:
+    type: ACTIONBAR
+    text: "<gray>Order cancelled, refunded <aqua>$<refund></aqua>.</gray>"
+
+  cannot-deliver-own:
+    type: ACTIONBAR
+    text: "<gray>You cannot deliver items to your own order.</gray>"
+
+  order-unavailable:
+    type: ACTIONBAR
+    text: "<gray>This order is no longer available.</gray>"
+
+  delivered-seller:
+    type: ACTIONBAR
+    text: "<gray>Delivered <white><amount>x <item></white> and earned <aqua>$<earned></aqua>.</gray>"
+
+  delivered-buyer:
+    type: CHAT
+    text: "<white><deliverer></white> <gray>delivered <white><amount>x <item></white> to your order. (<white>/order</white> -> Claim)</gray>"
+
+  nothing-delivered:
+    type: ACTIONBAR
+    text: "<gray>No matching items were placed.</gray>"
+
+  claimed-delivery:
+    type: ACTIONBAR
+    text: "<white><amount>x <item></white> <gray>claimed to your inventory.</gray>"
+
+  reloaded:
+    type: CHAT
+    text: "<gray>TudyOrders configuration and messages reloaded.</gray>"
+
+dialog:
+  search-title: "<aqua>ꜱᴇᴀʀᴄʜ ᴏʀᴅᴇʀꜱ</aqua>"
+  search-input: "<gray>Item or player name</gray>"
+  search-button: "<aqua>Search</aqua>"
+  cancel-button: "<red>Cancel</red>"
+  filter-search-button: "<aqua>Filter / Search</aqua>"
+  choose-item-title: "<aqua>ᴏʀᴅᴇʀ · ꜱᴇʟᴇᴄᴛ ɪᴛᴇᴍ</aqua>"
+  choose-item-input: "<gray>Search Item</gray>"
+  amount-title: "<aqua>ᴏʀᴅᴇʀ · ᴀᴍᴏᴜɴᴛ</aqua>"
+  next-button: "<green>Next</green>"
+  price-title: "<aqua>ᴏʀᴅᴇʀ · ᴜɴɪᴛ ᴘʀɪᴄᴇ</aqua>"
+  review-button: "<green>Review Order</green>"
+  unit-price-input: "Unit Price (Min $<min>)"
+  review-title: "<aqua>ʀᴇᴠɪᴇᴡ ᴏʀᴅᴇʀ</aqua>"
+  edit-item-button: "<white>Change Item</white>"
+  edit-amount-button: "<white>Change Amount</white>"
+  edit-price-button: "<white>Change Price</white>"
+  create-order-button: "<green>Create Order</green>"
+  label-item: "Item"
+  label-amount: "Amount"
+  label-unit-price: "Unit Price"
+  label-total-cost: "Total Cost"

@@ -57,3 +57,26 @@ messages:
   reloaded:
     type: CHAT
     text: "<gray>TudyOrder yapılandırması ve mesajları yenilendi.</gray>"
+
+dialog:
+  search-title: "<aqua>ꜱɪᴘᴀʀɪş ᴀʀᴀ</aqua>"
+  search-input: "<gray>Eşya veya oyuncu adı</gray>"
+  search-button: "<aqua>Ara</aqua>"
+  cancel-button: "<red>İptal</red>"
+  filter-search-button: "<aqua>Filtrele / Ara</aqua>"
+  choose-item-title: "<aqua>ꜱɪᴘᴀʀɪş · ᴇşʏᴀ ꜱᴇç</aqua>"
+  choose-item-input: "<gray>Eşya Ara</gray>"
+  amount-title: "<aqua>ꜱɪᴘᴀʀɪş · ᴍɪᴋᴛᴀʀ</aqua>"
+  next-button: "<green>İleri</green>"
+  price-title: "<aqua>ꜱɪᴘᴀʀɪş · ᴀᴅᴇᴛ ꜰɪʏᴀᴛɪ</aqua>"
+  review-button: "<green>Siparişi İncele</green>"
+  unit-price-input: "Adet Fiyatı (En az $<min>)"
+  review-title: "<aqua>ꜱɪᴘᴀʀɪşɪ ɪɴᴄᴇʟᴇ</aqua>"
+  edit-item-button: "<white>Eşyayı Değiştir</white>"
+  edit-amount-button: "<white>Miktarı Değiştir</white>"
+  edit-price-button: "<white>Fiyatı Değiştir</white>"
+  create-order-button: "<green>Siparişi Oluştur</green>"
+  label-item: "Eşya"
+  label-amount: "Miktar"
+  label-unit-price: "Adet Fiyatı"
+  label-total-cost: "Toplam Maliyet"

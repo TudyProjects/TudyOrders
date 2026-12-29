@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -34,6 +35,7 @@ public final class UpdateChecker {
         }
         boolean autoUpdate = plugin.getConfig().getBoolean("auto-update",
                 plugin.getConfig().getBoolean("update-checker.auto-update", false));
+        boolean isTr = "tr".equalsIgnoreCase(plugin.getConfig().getString("locale", "en").trim());
 
         plugin.getServer().getAsyncScheduler().runNow(plugin, task -> {
             try {
@@ -62,15 +64,18 @@ public final class UpdateChecker {
                 }
 
                 String latestTag = tagMatcher.group(1).trim();
-                String latestClean = latestTag.startsWith("v") || latestTag.startsWith("V")
-                        ? latestTag.substring(1) : latestTag;
-                String currentVersion = plugin.getPluginMeta().getVersion().trim();
+                String latestClean = stripPrefix(latestTag);
+                String currentVersion = stripPrefix(plugin.getPluginMeta().getVersion().trim());
 
-                if (latestClean.equalsIgnoreCase(currentVersion)) {
+                if (!isNewerVersion(latestClean, currentVersion)) {
                     return;
                 }
 
-                plugin.getLogger().info("Yeni sürüm mevcut: v" + latestClean + " (Mevcut: v" + currentVersion + ") - https://github.com/" + repo + "/releases/latest");
+                if (isTr) {
+                    plugin.getLogger().info("Yeni sürüm mevcut: v" + latestClean + " (Mevcut: v" + currentVersion + ") - https://github.com/" + repo + "/releases/latest");
+                } else {
+                    plugin.getLogger().info("A new update is available: v" + latestClean + " (Current: v" + currentVersion + ") - https://github.com/" + repo + "/releases/latest");
+                }
 
                 if (!autoUpdate) {
                     return;
@@ -78,7 +83,6 @@ public final class UpdateChecker {
 
                 Matcher assetMatcher = ASSET_URL_PATTERN.matcher(body);
                 if (!assetMatcher.find()) {
-                    plugin.getLogger().warning("Otomatik güncelleme için release içinde .jar dosyası bulunamadı.");
                     return;
                 }
 
@@ -104,13 +108,60 @@ public final class UpdateChecker {
                 HttpResponse<Path> dlResp = client.send(dlReq, HttpResponse.BodyHandlers.ofFile(tempFile));
                 if (dlResp.statusCode() == 200) {
                     Files.move(tempFile, targetFile, StandardCopyOption.REPLACE_EXISTING);
-                    plugin.getLogger().info("Yeni sürüm (" + fileName + ") plugins/update klasörüne indirildi. Sunucu yeniden başlatıldığında uygulanacak.");
+                    if (isTr) {
+                        plugin.getLogger().info("Yeni sürüm (" + fileName + ") plugins/update klasörüne indirildi. Yeniden başlatınca uygulanacak.");
+                    } else {
+                        plugin.getLogger().info("Downloaded update (" + fileName + ") to plugins/update. It will apply on next restart.");
+                    }
                 } else {
                     Files.deleteIfExists(tempFile);
                 }
             } catch (Exception ignored) {
-                // Ağ erişimi yoksa veya repo henüz yayınlanmadıysa sessizce geç
             }
         });
+    }
+
+    private static String stripPrefix(String v) {
+        if (v == null) return "0";
+        String s = v.trim();
+        if (s.startsWith("v") || s.startsWith("V")) {
+            s = s.substring(1);
+        }
+        int dash = s.indexOf('-');
+        if (dash > 0) {
+            s = s.substring(0, dash);
+        }
+        return s;
+    }
+
+    /**
+     * Numeric semver comparison so 1.0.0 == 1.0 (not treated as newer).
+     */
+    private static boolean isNewerVersion(String latest, String current) {
+        int[] l = parseParts(latest);
+        int[] c = parseParts(current);
+        int max = Math.max(l.length, c.length);
+        for (int i = 0; i < max; i++) {
+            int lv = i < l.length ? l[i] : 0;
+            int cv = i < c.length ? c[i] : 0;
+            if (lv != cv) {
+                return lv > cv;
+            }
+        }
+        return false;
+    }
+
+    private static int[] parseParts(String version) {
+        String[] split = version.toLowerCase(Locale.ROOT).split("\\.");
+        int[] nums = new int[split.length];
+        for (int i = 0; i < split.length; i++) {
+            String digits = split[i].replaceAll("[^0-9]", "");
+            try {
+                nums[i] = digits.isEmpty() ? 0 : Integer.parseInt(digits);
+            } catch (NumberFormatException e) {
+                nums[i] = 0;
+            }
+        }
+        return nums;
     }
 }

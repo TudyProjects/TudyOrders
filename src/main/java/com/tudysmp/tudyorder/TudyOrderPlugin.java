@@ -45,6 +45,8 @@ import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.lang.reflect.Method;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
@@ -215,11 +217,27 @@ getLogger().info("TudyOrder başarıyla yüklendi!");
     }
 
     private void loadMessages() {
-        File file = getDataFolder().toPath().resolve("messages.yml").toFile();
-        if (!file.exists()) {
-            saveResource("messages.yml", false);
+        ensureLocaleFile("en");
+        ensureLocaleFile("tr");
+        String locale = getConfig().getString("locale", "en").trim().toLowerCase(Locale.ROOT);
+        Path path = getDataPath().resolve("locale").resolve("messages_" + locale + ".yml");
+        if (!Files.isRegularFile(path)) {
+            path = getDataPath().resolve("locale").resolve("messages_en.yml");
         }
-        messagesConfig = YamlConfiguration.loadConfiguration(file);
+        this.messagesConfig = YamlConfiguration.loadConfiguration(path.toFile());
+    }
+
+    private void ensureLocaleFile(String code) {
+        String resource = "locale/messages_" + code + ".yml";
+        Path path = getDataPath().resolve("locale").resolve("messages_" + code + ".yml");
+        if (!Files.isRegularFile(path)) {
+            try {
+                if (getResource(resource) != null) {
+                    saveResource(resource, false);
+                }
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
     }
 
     private void hookVault() {
@@ -669,22 +687,22 @@ getLogger().info("TudyOrder başarıyla yüklendi!");
     // ==================== PAPER DIALOGS (SEARCH & NEW ORDER) ====================
 
     private void openSearchDialog(Player player, String initial) {
-        ActionButton submitBtn = ActionButton.builder(Component.text("Ara", NamedTextColor.AQUA))
+        ActionButton submitBtn = ActionButton.builder(MM.deserialize(messagesConfig.getString("dialog.search-button", "<aqua>Search</aqua>")))
                 .width(120)
                 .action(DialogAction.customClick(KEY_SEARCH_SUBMIT, null))
                 .build();
-        ActionButton cancelBtn = ActionButton.builder(Component.text("İptal", NamedTextColor.RED))
+        ActionButton cancelBtn = ActionButton.builder(MM.deserialize(messagesConfig.getString("dialog.cancel-button", "<red>Cancel</red>")))
                 .width(120)
                 .action(DialogAction.customClick(KEY_CLOSE, null))
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(Component.text("ꜱɪᴘᴀʀɪş ᴀʀᴀ", NamedTextColor.AQUA))
+                .base(DialogBase.builder(MM.deserialize(messagesConfig.getString("dialog.search-title", "<aqua>ꜱᴇᴀʀᴄʜ ᴏʀᴅᴇʀꜱ</aqua>")))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)
                         .inputs(List.of(
-                                DialogInput.text("query", Component.text("Eşya veya oyuncu adı", NamedTextColor.GRAY))
+                                DialogInput.text("query", MM.deserialize(messagesConfig.getString("dialog.search-input", "<gray>Item or player name</gray>")))
                                         .initial(initial == null ? "" : initial)
                                         .width(200)
                                         .build()
@@ -698,7 +716,7 @@ getLogger().info("TudyOrder başarıyla yüklendi!");
     private void openChooseItemDialog(Player player, String filter) {
         String q = filter == null ? "" : filter.trim().toLowerCase(Locale.ROOT);
         List<ActionButton> buttons = new ArrayList<>();
-        buttons.add(ActionButton.builder(Component.text("Filtrele / Ara", NamedTextColor.AQUA))
+        buttons.add(ActionButton.builder(MM.deserialize(messagesConfig.getString("dialog.filter-search-button", "<aqua>Filter / Search</aqua>")))
                 .width(110)
                 .action(DialogAction.customClick(KEY_DRAFT_SEARCH, null))
                 .build());
@@ -718,18 +736,18 @@ getLogger().info("TudyOrder başarıyla yüklendi!");
             if (added >= 44) break;
         }
 
-        ActionButton cancelBtn = ActionButton.builder(Component.text("İptal", NamedTextColor.RED))
+        ActionButton cancelBtn = ActionButton.builder(MM.deserialize(messagesConfig.getString("dialog.cancel-button", "<red>Cancel</red>")))
                 .width(140)
                 .action(DialogAction.customClick(KEY_CLOSE, null))
                 .build();
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(Component.text("ꜱɪᴘᴀʀɪş · ᴇşʏᴀ ꜱᴇç", NamedTextColor.AQUA))
+                .base(DialogBase.builder(MM.deserialize(messagesConfig.getString("dialog.choose-item-title", "<aqua>ᴏʀᴅᴇʀ · ꜱᴇʟᴇᴄᴛ ɪᴛᴇᴍ</aqua>")))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)
                         .inputs(List.of(
-                                DialogInput.text("search", Component.text("Eşya Ara", NamedTextColor.GRAY))
+                                DialogInput.text("search", MM.deserialize(messagesConfig.getString("dialog.choose-item-input", "<gray>Search Item</gray>")))
                                         .initial(filter == null ? "" : filter)
                                         .width(200)
                                         .build()
@@ -742,26 +760,29 @@ getLogger().info("TudyOrder başarıyla yüklendi!");
 
     private void openAmountDialog(Player player, OrderDraft draft) {
         int maxAmount = getConfig().getInt("order.max-amount", 10000);
-        ActionButton nextBtn = ActionButton.builder(Component.text("İleri", NamedTextColor.GREEN))
+        ActionButton nextBtn = ActionButton.builder(MM.deserialize(messagesConfig.getString("dialog.next-button", "<green>Next</green>")))
                 .width(120)
                 .action(DialogAction.customClick(KEY_DRAFT_AMOUNT, null))
                 .build();
-        ActionButton cancelBtn = ActionButton.builder(Component.text("İptal", NamedTextColor.RED))
+        ActionButton cancelBtn = ActionButton.builder(MM.deserialize(messagesConfig.getString("dialog.cancel-button", "<red>Cancel</red>")))
                 .width(120)
                 .action(DialogAction.customClick(KEY_CLOSE, null))
                 .build();
 
+        String itemLabel = messagesConfig.getString("dialog.label-item", "Item");
+        String amountLabel = messagesConfig.getString("dialog.label-amount", "Amount");
+
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(Component.text("ꜱɪᴘᴀʀɪş · ᴍɪᴋᴛᴀʀ", NamedTextColor.AQUA))
+                .base(DialogBase.builder(MM.deserialize(messagesConfig.getString("dialog.amount-title", "<aqua>ᴏʀᴅᴇʀ · ᴀᴍᴏᴜɴᴛ</aqua>")))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)
                         .body(List.of(
                                 DialogBody.item(new ItemStack(draft.material)).build(),
-                                DialogBody.plainMessage(MM.deserialize("<gray>Eşya: <white>" + formatMaterialName(draft.material) + "</white></gray>"))
+                                DialogBody.plainMessage(MM.deserialize("<gray>" + itemLabel + ": <white>" + formatMaterialName(draft.material) + "</white></gray>"))
                         ))
                         .inputs(List.of(
-                                DialogInput.text("amount", Component.text("Miktar (1 - " + maxAmount + ")", NamedTextColor.GRAY))
+                                DialogInput.text("amount", Component.text(amountLabel + " (1 - " + maxAmount + ")", NamedTextColor.GRAY))
                                         .initial(String.valueOf(draft.amount))
                                         .width(180)
                                         .build()
@@ -774,28 +795,33 @@ getLogger().info("TudyOrder başarıyla yüklendi!");
 
     private void openPriceDialog(Player player, OrderDraft draft) {
         double minPrice = getConfig().getDouble("order.min-unit-price", 1.0);
-        ActionButton nextBtn = ActionButton.builder(Component.text("Siparişi İncele", NamedTextColor.GREEN))
+        ActionButton nextBtn = ActionButton.builder(MM.deserialize(messagesConfig.getString("dialog.review-button", "<green>Review Order</green>")))
                 .width(130)
                 .action(DialogAction.customClick(KEY_DRAFT_PRICE, null))
                 .build();
-        ActionButton cancelBtn = ActionButton.builder(Component.text("İptal", NamedTextColor.RED))
+        ActionButton cancelBtn = ActionButton.builder(MM.deserialize(messagesConfig.getString("dialog.cancel-button", "<red>Cancel</red>")))
                 .width(120)
                 .action(DialogAction.customClick(KEY_CLOSE, null))
                 .build();
 
+        String itemLabel = messagesConfig.getString("dialog.label-item", "Item");
+        String amountLabel = messagesConfig.getString("dialog.label-amount", "Amount");
+        String unitPriceInput = messagesConfig.getString("dialog.unit-price-input", "Unit Price (Min $<min>)")
+                .replace("<min>", DEC.format(minPrice));
+
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(Component.text("ꜱɪᴘᴀʀɪş · ᴀᴅᴇᴛ ꜰɪʏᴀᴛɪ", NamedTextColor.AQUA))
+                .base(DialogBase.builder(MM.deserialize(messagesConfig.getString("dialog.price-title", "<aqua>ᴏʀᴅᴇʀ · ᴜɴɪᴛ ᴘʀɪᴄᴇ</aqua>")))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)
                         .body(List.of(
                                 DialogBody.item(new ItemStack(draft.material)).build(),
                                 DialogBody.plainMessage(MM.deserialize(
-                                        "<gray>Eşya: <white>" + formatMaterialName(draft.material)
-                                                + "</white> · Miktar: <white>" + draft.amount + "</white></gray>"))
+                                        "<gray>" + itemLabel + ": <white>" + formatMaterialName(draft.material)
+                                                + "</white> · " + amountLabel + ": <white>" + draft.amount + "</white></gray>"))
                         ))
                         .inputs(List.of(
-                                DialogInput.text("price", Component.text("Adet Fiyatı (En az $" + DEC.format(minPrice) + ")", NamedTextColor.GRAY))
+                                DialogInput.text("price", Component.text(unitPriceInput, NamedTextColor.GRAY))
                                         .initial(DEC.format(draft.unitPrice))
                                         .width(180)
                                         .build()
@@ -809,37 +835,42 @@ getLogger().info("TudyOrder başarıyla yüklendi!");
     private void openReviewDialog(Player player, OrderDraft draft) {
         double total = draft.amount * draft.unitPrice;
         List<ActionButton> buttons = List.of(
-                ActionButton.builder(Component.text("Eşyayı Değiştir", NamedTextColor.WHITE))
+                ActionButton.builder(MM.deserialize(messagesConfig.getString("dialog.edit-item-button", "<white>Change Item</white>")))
                         .width(140)
                         .action(DialogAction.customClick(KEY_EDIT_ITEM, null))
                         .build(),
-                ActionButton.builder(Component.text("Miktarı Değiştir", NamedTextColor.WHITE))
+                ActionButton.builder(MM.deserialize(messagesConfig.getString("dialog.edit-amount-button", "<white>Change Amount</white>")))
                         .width(140)
                         .action(DialogAction.customClick(KEY_EDIT_AMOUNT, null))
                         .build(),
-                ActionButton.builder(Component.text("Fiyatı Değiştir", NamedTextColor.WHITE))
+                ActionButton.builder(MM.deserialize(messagesConfig.getString("dialog.edit-price-button", "<white>Change Price</white>")))
                         .width(140)
                         .action(DialogAction.customClick(KEY_EDIT_PRICE, null))
                         .build(),
-                ActionButton.builder(Component.text("Siparişi Oluştur", NamedTextColor.GREEN))
+                ActionButton.builder(MM.deserialize(messagesConfig.getString("dialog.create-order-button", "<green>Create Order</green>")))
                         .width(140)
                         .action(DialogAction.customClick(KEY_CONFIRM_ORDER, null))
                         .build()
         );
-        ActionButton cancelBtn = ActionButton.builder(Component.text("İptal", NamedTextColor.RED))
+        ActionButton cancelBtn = ActionButton.builder(MM.deserialize(messagesConfig.getString("dialog.cancel-button", "<red>Cancel</red>")))
                 .width(140)
                 .action(DialogAction.customClick(KEY_CLOSE, null))
                 .build();
 
+        String itemLabel = messagesConfig.getString("dialog.label-item", "Item");
+        String amountLabel = messagesConfig.getString("dialog.label-amount", "Amount");
+        String unitLabel = messagesConfig.getString("dialog.label-unit-price", "Unit Price");
+        String totalLabel = messagesConfig.getString("dialog.label-total-cost", "Total Cost");
+
         Component summary = MM.deserialize(
-                "<gray>Eşya: <white>" + formatMaterialName(draft.material) + "</white>\n"
-                        + "Miktar: <white>" + draft.amount + "</white>\n"
-                        + "Adet Fiyatı: <aqua>$" + formatShort(draft.unitPrice) + "</aqua>\n"
-                        + "Toplam Maliyet: <aqua>$" + formatShort(total) + "</aqua></gray>"
+                "<gray>" + itemLabel + ": <white>" + formatMaterialName(draft.material) + "</white>\n"
+                        + amountLabel + ": <white>" + draft.amount + "</white>\n"
+                        + unitLabel + ": <aqua>$" + formatShort(draft.unitPrice) + "</aqua>\n"
+                        + totalLabel + ": <aqua>$" + formatShort(total) + "</aqua></gray>"
         );
 
         Dialog dialog = Dialog.create(b -> b.empty()
-                .base(DialogBase.builder(Component.text("ꜱɪᴘᴀʀɪşɪ ɪɴᴄᴇʟᴇ", NamedTextColor.AQUA))
+                .base(DialogBase.builder(MM.deserialize(messagesConfig.getString("dialog.review-title", "<aqua>ʀᴇᴠɪᴇᴡ ᴏʀᴅᴇʀ</aqua>")))
                         .canCloseWithEscape(true)
                         .pause(false)
                         .afterAction(DialogBase.DialogAfterAction.NONE)

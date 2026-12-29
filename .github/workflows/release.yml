@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - 'v*'
+      - '[0-9]*'
 
 permissions:
   contents: write
@@ -28,7 +29,15 @@ jobs:
       - name: Build plugin JAR
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          ./gradlew clean build -PpluginVersion="${VERSION}" --no-daemon
+          for attempt in 1 2 3; do
+            echo "Build attempt ${attempt}..."
+            if ./gradlew clean build -PpluginVersion="${VERSION}" --no-daemon; then
+              exit 0
+            fi
+            echo "Build attempt ${attempt} failed, retrying in 20s..."
+            sleep 20
+          done
+          exit 1
 
       - name: Upload to GitHub Releases
         uses: softprops/action-gh-release@v2
@@ -36,9 +45,151 @@ jobs:
           files: build/libs/*.jar
           generate_release_notes: true
 
+      - name: Prepare Modrinth Project & Upload Icon
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+        run: |
+          python3 - << 'PYEOF'
+          import json, os, sys, uuid, urllib.request, urllib.error
+          from pathlib import Path
+
+          token = os.environ.get("MODRINTH_TOKEN", "").strip()
+          if not token:
+              print("MODRINTH_TOKEN secret is not set; skipping Modrinth.")
+              sys.exit(0)
+
+          props = {}
+          for line in Path("gradle.properties").read_text(encoding="utf-8").splitlines():
+              line = line.strip()
+              if line and not line.startswith("#") and "=" in line:
+                  k, v = line.split("=", 1)
+                  props[k.strip()] = v.strip()
+
+          if props.get("modrinthEnabled", "true").lower() == "false":
+              print("modrinthEnabled=false; skipping.")
+              sys.exit(0)
+
+          proj_id = props.get("modrinthProjectId", "").strip()
+          gh_repo = props.get("githubRepo", os.environ.get("GITHUB_REPOSITORY", "")).strip()
+          title = gh_repo.split("/")[-1] if "/" in gh_repo else proj_id
+          slug = title.lower()
+          desc = props.get("modrinthSummary", f"{title} - Paper 26.4 Minecraft plugin by TudyProjects.").strip()
+          body = Path("README.md").read_text(encoding="utf-8") if Path("README.md").is_file() else desc
+          ua = "TudyProjects/ReleaseBot (https://github.com/TudyProjects)"
+
+          def api_req(method, path, data=None, headers=None):
+              hdrs = {"Authorization": token, "User-Agent": ua}
+              if headers:
+                  hdrs.update(headers)
+              req = urllib.request.Request("https://api.modrinth.com" + path, data=data, headers=hdrs, method=method)
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as resp:
+                      return resp.status, resp.read().decode("utf-8", errors="replace")
+              except urllib.error.HTTPError as e:
+                  return e.code, e.read().decode("utf-8", errors="replace")
+
+          resolved_id = None
+
+          # 1. Try direct lookup by configured modrinthProjectId
+          if proj_id:
+              code, txt = api_req("GET", f"/v2/project/{proj_id}")
+              if code == 200:
+                  resolved_id = json.loads(txt)["id"]
+                  print(f"Found existing Modrinth project via ID/slug '{proj_id}': {resolved_id}")
+
+          # 2. If not found, search authenticated user's projects by slug or title
+          if not resolved_id:
+              ucode, utxt = api_req("GET", "/v2/user")
+              if ucode == 200:
+                  uid = json.loads(utxt)["id"]
+                  pcode, ptxt = api_req("GET", f"/v2/user/{uid}/projects")
+                  if pcode == 200:
+                      for p in json.loads(ptxt):
+                          if p.get("slug", "").lower() in (slug, proj_id.lower()) or p.get("title", "").lower() == title.lower():
+                              resolved_id = p["id"]
+                              print(f"Matched existing Modrinth project under user: {p.get('title')} ({resolved_id})")
+                              break
+
+          # 3. If still not found, create project via POST /v2/project
+          if not resolved_id:
+              payload = {
+                  "slug": slug,
+                  "title": title,
+                  "description": desc,
+                  "body": body,
+                  "categories": ["utility", "management"],
+                  "additional_categories": [],
+                  "client_side": "unsupported",
+                  "server_side": "required",
+                  "project_type": "mod",
+                  "status": "draft",
+                  "is_draft": True,
+                  "license_id": "MIT",
+                  "source_url": f"https://github.com/{gh_repo}" if gh_repo else None,
+                  "issues_url": f"https://github.com/{gh_repo}/issues" if gh_repo else None,
+                  "initial_versions": []
+              }
+              boundary = "----TudyModrinth" + uuid.uuid4().hex
+              parts = []
+              parts.append(
+                  f"--{boundary}\r\n"
+                  f'Content-Disposition: form-data; name="data"\r\n'
+                  f"Content-Type: application/json\r\n\r\n"
+                  + json.dumps(payload) + "\r\n"
+              )
+              raw_body = "".join(parts).encode("utf-8")
+              icon_path = Path("icon.png")
+              if icon_path.is_file():
+                  raw_body += (
+                      f"--{boundary}\r\n"
+                      f'Content-Disposition: form-data; name="icon"; filename="icon.png"\r\n'
+                      f"Content-Type: image/png\r\n\r\n"
+                  ).encode("utf-8") + icon_path.read_bytes() + b"\r\n"
+              raw_body += f"--{boundary}--\r\n".encode("utf-8")
+
+              ccode, ctxt = api_req(
+                  "POST", "/v2/project", data=raw_body,
+                  headers={"Content-Type": f"multipart/form-data; boundary={boundary}"}
+              )
+              if ccode in (200, 201):
+                  resolved_id = json.loads(ctxt)["id"]
+                  print(f"Created new Modrinth project '{title}' ({resolved_id})!")
+              else:
+                  print(f"ERROR creating Modrinth project '{title}' (HTTP {ccode}): {ctxt}")
+                  sys.exit(1)
+
+          # 4. Upload / sync icon.png
+          icon_path = Path("icon.png")
+          if icon_path.is_file() and resolved_id:
+              icode, itxt = api_req(
+                  "PATCH", f"/v2/project/{resolved_id}/icon?ext=png",
+                  data=icon_path.read_bytes(),
+                  headers={"Content-Type": "image/png"}
+              )
+              if icode in (200, 204):
+                  print(f"Uploaded icon.png to Modrinth project {resolved_id}.")
+              else:
+                  print(f"Warning: icon upload returned HTTP {icode}: {itxt}")
+
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_f:
+              env_f.write(f"MODRINTH_RESOLVED_ID={resolved_id}\n")
+          PYEOF
+
       - name: Publish to Modrinth
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
         run: |
+          if [ -z "${MODRINTH_RESOLVED_ID}" ]; then
+            echo "No MODRINTH_RESOLVED_ID; skipping Modrinth upload."
+            exit 0
+          fi
           VERSION="${GITHUB_REF_NAME#v}"
-          ./gradlew modrinth -PpluginVersion="${VERSION}" --no-daemon
+          for attempt in 1 2 3; do
+            echo "Modrinth upload attempt ${attempt} for project ${MODRINTH_RESOLVED_ID}..."
+            if ./gradlew modrinth -PmodrinthProjectId="${MODRINTH_RESOLVED_ID}" -PpluginVersion="${VERSION}" --no-daemon; then
+              exit 0
+            fi
+            echo "Modrinth attempt ${attempt} failed, retrying in 15s..."
+            sleep 15
+          done
+          exit 1
